@@ -59,9 +59,8 @@ impl TripletScalar {
         // Sort descending: d[0] = max, d[1] = mid, d[2] = min
         d.sort_by(|a, b| b.cmp(a));
 
-        let distances = ((d[2] as u8 as u32) << 16)
-            | ((d[1] as u8 as u32) << 8)
-            | (d[0] as u8 as u32);
+        let distances =
+            ((d[2] as u8 as u32) << 16) | ((d[1] as u8 as u32) << 8) | (d[0] as u8 as u32);
 
         Self {
             minutiae,
@@ -70,8 +69,10 @@ impl TripletScalar {
     }
 
     fn shift_clockwise(mut minutiae: [MinutiaPoint; 3]) -> [MinutiaPoint; 3] {
-        let cx = (((minutiae[0].x() + minutiae[1].x()) / 2 + minutiae[2].x()) / 2) as MinutiaCoordType;
-        let cy = (((minutiae[0].y() + minutiae[1].y()) / 2 + minutiae[2].y()) / 2) as MinutiaCoordType;
+        let cx =
+            (((minutiae[0].x() + minutiae[1].x()) / 2 + minutiae[2].x()) / 2) as MinutiaCoordType;
+        let cy =
+            (((minutiae[0].y() + minutiae[1].y()) / 2 + minutiae[2].y()) / 2) as MinutiaCoordType;
 
         let mut a0 = FastMath::atan2(minutiae[0].y() - cy, minutiae[0].x() - cx);
         let mut a1 = FastMath::atan2(minutiae[1].y() - cy, minutiae[1].x() - cx);
@@ -225,10 +226,7 @@ impl TripletScalar {
                     }
                     let y = (self.minutiae[i].y() - self.minutiae[j].y()) as MinutiaCoordType;
                     let x = (self.minutiae[i].x() - self.minutiae[j].x()) as MinutiaCoordType;
-                    let d = FastMath::rotate_angle(
-                        self.minutiae[i].angle(),
-                        FastMath::atan2(y, x),
-                    );
+                    let d = FastMath::rotate_angle(self.minutiae[i].angle(), FastMath::atan2(y, x));
 
                     let oy = (probe.minutiae[shift[i]].y() - probe.minutiae[shift[j]].y())
                         as MinutiaCoordType;

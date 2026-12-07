@@ -1,4 +1,3 @@
-use base64::{engine::general_purpose, Engine as _};
 use alcafis::fingerprint::Fingerprint;
 use alcafis::image_to_iso::convert_image_file_to_iso;
 use alcafis::match_many::MatchMany;
@@ -6,6 +5,7 @@ use alcafis::matcher::MatchSimilarity;
 use alcafis::render::Render;
 use alcafis::template::Template;
 use alcafis::template_iso19794_2_2005::TemplateIso19794_2_2005;
+use base64::{engine::general_purpose, Engine as _};
 use std::env;
 use std::fs::{self, File};
 use std::io::{BufRead, BufReader};

@@ -26,7 +26,12 @@ impl<T> MatchMany<T> {
         let pool = rayon::ThreadPoolBuilder::new()
             .num_threads(threads)
             .build()
-            .unwrap_or_else(|_| rayon::ThreadPoolBuilder::new().num_threads(1).build().unwrap());
+            .unwrap_or_else(|_| {
+                rayon::ThreadPoolBuilder::new()
+                    .num_threads(1)
+                    .build()
+                    .unwrap()
+            });
 
         Self {
             pool,
@@ -83,10 +88,9 @@ impl<T: Sync> MatchMany<T> {
         }
 
         self.pool.install(|| {
-            scores
-                .par_chunks_mut(n)
-                .enumerate()
-                .for_each_init(MatchSimilarity::new, |matcher, (i, row)| {
+            scores.par_chunks_mut(n).enumerate().for_each_init(
+                MatchSimilarity::new,
+                |matcher, (i, row)| {
                     if templates[i].fingerprints().is_empty() {
                         return;
                     }
@@ -96,7 +100,8 @@ impl<T: Sync> MatchMany<T> {
                             row[j] = matcher.compute_similarity(t1, &t2_tmpl.fingerprints()[0]);
                         }
                     }
-                });
+                },
+            );
         });
     }
 }

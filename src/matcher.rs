@@ -38,14 +38,19 @@ impl Match {
 
         // Local matching 5.1.1-2
         for (p_idx, p) in probe_t.iter().enumerate() {
-            let min_dist = p.max_distance().saturating_sub(param::MAXIMUM_LOCAL_DISTANCE);
-            let max_dist = p.max_distance().saturating_add(param::MAXIMUM_LOCAL_DISTANCE);
+            let min_dist = p
+                .max_distance()
+                .saturating_sub(param::MAXIMUM_LOCAL_DISTANCE);
+            let max_dist = p
+                .max_distance()
+                .saturating_add(param::MAXIMUM_LOCAL_DISTANCE);
 
             let start = candidate_t.partition_point(|c| c.max_distance() < min_dist);
             if start >= candidate_t.len() {
                 continue;
             }
-            let end = candidate_t[start..].partition_point(|c| c.max_distance() <= max_dist) + start;
+            let end =
+                candidate_t[start..].partition_point(|c| c.max_distance() <= max_dist) + start;
 
             for c_idx in start..end {
                 let cand = &candidate_t[c_idx];

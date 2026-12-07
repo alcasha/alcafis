@@ -60,10 +60,7 @@ impl Render {
     }
 
     /// Convenience: load two ISO 19794-2:2005 templates and render matched pairs SVGs.
-    pub fn pairs_from_iso(
-        probe_iso: &[u8],
-        cand_iso: &[u8],
-    ) -> Result<(String, String), String> {
+    pub fn pairs_from_iso(probe_iso: &[u8], cand_iso: &[u8]) -> Result<(String, String), String> {
         let mut t1 = TemplateIso19794_2_2005::<u32, FingerprintRenderable>::new(1);
         let mut t2 = TemplateIso19794_2_2005::<u32, FingerprintRenderable>::new(2);
         if !t1.load_bytes(probe_iso) || t1.fingerprints().is_empty() {
@@ -76,10 +73,7 @@ impl Render {
     }
 
     /// Convenience: load two ISO 19794-2:2005 templates and render both minutiae and matched pairs SVGs.
-    pub fn all_from_iso(
-        probe_iso: &[u8],
-        cand_iso: &[u8],
-    ) -> Result<(String, String), String> {
+    pub fn all_from_iso(probe_iso: &[u8], cand_iso: &[u8]) -> Result<(String, String), String> {
         let mut t1 = TemplateIso19794_2_2005::<u32, FingerprintRenderable>::new(1);
         let mut t2 = TemplateIso19794_2_2005::<u32, FingerprintRenderable>::new(2);
         if !t1.load_bytes(probe_iso) || t1.fingerprints().is_empty() {
@@ -122,7 +116,9 @@ impl Render {
         fp2: &FingerprintRenderable,
     ) -> Result<(), String> {
         if fp1.dimensions() != fp2.dimensions() {
-            return Err("Mismatched fingerprint dimensions not supported for pair rendering".to_string());
+            return Err(
+                "Mismatched fingerprint dimensions not supported for pair rendering".to_string(),
+            );
         }
         let scale_x = (fp1.dimensions().0 as f32) / 256.0;
         let scale_y = (fp1.dimensions().1 as f32) / 256.0;

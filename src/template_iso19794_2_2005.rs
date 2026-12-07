@@ -10,8 +10,8 @@ pub const HEADER_SIZE: usize = 16;
 pub const FINGERPRINT_HEADER_SIZE: usize = 4;
 pub const MINUTIA_SIZE: usize = 6;
 pub const MINIMUM_LENGTH: usize = MAGIC_VERSION.len() + HEADER_SIZE;
-pub const MAXIMUM_LENGTH: usize =
-    MINIMUM_LENGTH + MAXIMUM_FINGERPRINTS * (FINGERPRINT_HEADER_SIZE + MAXIMUM_MINUTIAE * MINUTIA_SIZE);
+pub const MAXIMUM_LENGTH: usize = MINIMUM_LENGTH
+    + MAXIMUM_FINGERPRINTS * (FINGERPRINT_HEADER_SIZE + MAXIMUM_MINUTIAE * MINUTIA_SIZE);
 
 #[derive(Debug, Clone)]
 pub struct TemplateIso19794_2_2005<I, F: FingerprintTrait> {
@@ -46,7 +46,8 @@ impl<I, F: FingerprintTrait> TemplateIso19794_2_2005<I, F> {
         }
 
         let mut pos = 8;
-        let total_length = u32::from_be_bytes([data[pos], data[pos + 1], data[pos + 2], data[pos + 3]]) as usize;
+        let total_length =
+            u32::from_be_bytes([data[pos], data[pos + 1], data[pos + 2], data[pos + 3]]) as usize;
         pos += 4;
         if total_length != data.len() {
             return false;
@@ -100,7 +101,12 @@ impl<I, F: FingerprintTrait> TemplateIso19794_2_2005<I, F> {
                     let a = (360.0f32 - (angle_raw as f32) * (360.0f32 / 256.0f32)) as u16;
                     let adjusted_angle = if a > 360 { a - 360 } else { a };
 
-                    minutiae.push(Minutia::new(MinutiaType::from(m_type), x, y, adjusted_angle));
+                    minutiae.push(Minutia::new(
+                        MinutiaType::from(m_type),
+                        x,
+                        y,
+                        adjusted_angle,
+                    ));
                 }
             }
 

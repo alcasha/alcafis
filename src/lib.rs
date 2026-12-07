@@ -194,16 +194,15 @@ pub unsafe extern "C" fn image_to_iso(
 /// Renders minutiae of an ISO template as a null-terminated SVG string.
 /// Free the returned pointer with `alcafis_free_string`.
 #[no_mangle]
-pub unsafe extern "C" fn render_minutiae_svg(
-    iso_data: *const u8,
-    iso_len: c_int,
-) -> *mut c_char {
+pub unsafe extern "C" fn render_minutiae_svg(iso_data: *const u8, iso_len: c_int) -> *mut c_char {
     catch_unwind(|| {
         if iso_data.is_null() || iso_len <= 0 {
             return std::ptr::null_mut();
         }
         let slice = slice::from_raw_parts(iso_data, iso_len as usize);
-        match Render::minutiae_from_iso(slice).and_then(|s| CString::new(s).map_err(|e| e.to_string())) {
+        match Render::minutiae_from_iso(slice)
+            .and_then(|s| CString::new(s).map_err(|e| e.to_string()))
+        {
             Ok(cstr) => cstr.into_raw(),
             Err(_) => std::ptr::null_mut(),
         }

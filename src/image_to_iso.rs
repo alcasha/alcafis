@@ -136,10 +136,7 @@ fn segment_foreground(img: &[f32], width: usize, height: usize, block: usize) ->
         }
     }
 
-    let max_var = block_vars
-        .iter()
-        .map(|b| b.4)
-        .fold(0.0f32, f32::max);
+    let max_var = block_vars.iter().map(|b| b.4).fold(0.0f32, f32::max);
     let threshold = max_var * 0.08;
 
     for (bx, by, x_end, y_end, var) in block_vars {
