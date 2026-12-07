@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [dev, main]
+    branches: [main]
   pull_request:
-    branches: [dev, main]
+    branches: [main]
 
 env:
   CARGO_TERM_COLOR: always
@@ -34,7 +34,6 @@ jobs:
 
   build-native:
     name: Build Native (${{ matrix.os }})
-    if: github.ref == 'refs/heads/main' || github.base_ref == 'main'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -75,7 +74,6 @@ jobs:
 
   build-pg-extension:
     name: Build PostgreSQL Extension (PG16)
-    if: github.ref == 'refs/heads/main' || github.base_ref == 'main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
