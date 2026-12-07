@@ -20,9 +20,8 @@ impl FastMath {
 
     pub fn isqrt(x: usize) -> MinutiaDistanceType {
         static TABLE: Lazy<Vec<MinutiaDistanceType>> = Lazy::new(|| {
-            const MAX: usize = (MinutiaCoordSize::MAX as usize + 1)
-                * (MinutiaCoordSize::MAX as usize + 1)
-                * 2;
+            const MAX: usize =
+                (MinutiaCoordSize::MAX as usize + 1) * (MinutiaCoordSize::MAX as usize + 1) * 2;
             (0..MAX)
                 .map(|i| (i as f64).sqrt().round() as MinutiaDistanceType)
                 .collect()

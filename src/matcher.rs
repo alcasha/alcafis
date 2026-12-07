@@ -38,17 +38,21 @@ impl Match {
 
         // Local matching 5.1.1-2
         for (p_idx, p) in probe_t.iter().enumerate() {
-            let min_dist = p.max_distance().saturating_sub(param::MAXIMUM_LOCAL_DISTANCE);
-            let max_dist = p.max_distance().saturating_add(param::MAXIMUM_LOCAL_DISTANCE);
+            let min_dist = p
+                .max_distance()
+                .saturating_sub(param::MAXIMUM_LOCAL_DISTANCE);
+            let max_dist = p
+                .max_distance()
+                .saturating_add(param::MAXIMUM_LOCAL_DISTANCE);
 
             let start = candidate_t.partition_point(|c| c.max_distance() < min_dist);
             if start >= candidate_t.len() {
                 continue;
             }
-            let end = candidate_t[start..].partition_point(|c| c.max_distance() <= max_dist) + start;
+            let end =
+                candidate_t[start..].partition_point(|c| c.max_distance() <= max_dist) + start;
 
-            for c_idx in start..end {
-                let cand = &candidate_t[c_idx];
+            for (c_idx, cand) in candidate_t.iter().enumerate().take(end).skip(start) {
                 if !cand.skip_pair(p) {
                     cand.emplace_pair(&mut self.triplet_pairs, p, p_idx, c_idx);
                 }
@@ -145,8 +149,8 @@ impl Match {
         if max_matched > param::MINIMUM_MINUTIAE {
             let num = max_matched * max_matched * 100;
             let den = probe.minutiae_count() * candidate.minutiae_count();
-            if den > 0 {
-                return (num / den).min(255) as u8;
+            if let Some(val) = num.checked_div(den) {
+                return val.min(255) as u8;
             }
         }
         0

@@ -37,7 +37,7 @@ impl<I, F: FingerprintTrait> TemplateAnsi378_2004<I, F> {
     }
 
     pub fn load_bytes(&mut self, data: &[u8]) -> bool {
-        if data.len() < MINIMUM_LENGTH || &data[0..8] != &MAGIC_VERSION {
+        if data.len() < MINIMUM_LENGTH || data[0..8] != MAGIC_VERSION {
             return false;
         }
 

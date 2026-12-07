@@ -31,6 +31,10 @@ type MyTemplate = TemplateIso19794_2_2005<u32, Fingerprint>;
 
 /// Performs a 1:1 (One-to-One) fingerprint match between a probe template
 /// and a single candidate template.
+///
+/// # Safety
+/// `probe` and `candidate` must be valid, non-null pointers to at least
+/// `probe_len` and `cand_len` readable bytes respectively.
 #[export_name = "match"]
 pub unsafe extern "C" fn c_match(
     probe: *const u8,
@@ -64,6 +68,12 @@ pub unsafe extern "C" fn c_match(
 }
 
 /// Performs a 1:N (One-to-Many) fingerprint match against a database of candidates.
+///
+/// # Safety
+/// `probe_data` must point to `probe_len` readable bytes. `db_data` and `db_lens`
+/// must point to arrays of length `db_count`, where each non-null `db_data[i]`
+/// points to `db_lens[i]` readable bytes. If non-null, `result_score` must be
+/// valid for a 1-byte write.
 #[no_mangle]
 pub unsafe extern "C" fn match_one_many(
     probe_data: *const u8,
@@ -123,6 +133,11 @@ pub unsafe extern "C" fn match_one_many(
 
 /// Performs an N:N (Many-to-Many) fingerprint match, calculating scores
 /// for all templates against each other.
+///
+/// # Safety
+/// `db_data` and `db_lens` must point to arrays of length `db_count`, where each
+/// non-null `db_data[i]` points to `db_lens[i]` readable bytes. `out_scores` must
+/// be valid for writing `N * N` bytes, where `N` is the number of valid templates.
 #[no_mangle]
 pub unsafe extern "C" fn match_many_many(
     out_scores: *mut u8,
@@ -165,6 +180,10 @@ pub unsafe extern "C" fn match_many_many(
 
 /// Converts raw JPG/PNG image bytes into an ISO 19794-2:2005 template.
 /// Returns a heap-allocated byte buffer (free with `alcafis_free_bytes`) and writes its length to `out_len`.
+///
+/// # Safety
+/// `img_data` must point to `img_len` readable bytes, and `out_len` must be a
+/// valid, non-null pointer for writing a `c_int`.
 #[no_mangle]
 pub unsafe extern "C" fn image_to_iso(
     img_data: *const u8,
@@ -193,17 +212,19 @@ pub unsafe extern "C" fn image_to_iso(
 
 /// Renders minutiae of an ISO template as a null-terminated SVG string.
 /// Free the returned pointer with `alcafis_free_string`.
+///
+/// # Safety
+/// `iso_data` must point to `iso_len` readable bytes.
 #[no_mangle]
-pub unsafe extern "C" fn render_minutiae_svg(
-    iso_data: *const u8,
-    iso_len: c_int,
-) -> *mut c_char {
+pub unsafe extern "C" fn render_minutiae_svg(iso_data: *const u8, iso_len: c_int) -> *mut c_char {
     catch_unwind(|| {
         if iso_data.is_null() || iso_len <= 0 {
             return std::ptr::null_mut();
         }
         let slice = slice::from_raw_parts(iso_data, iso_len as usize);
-        match Render::minutiae_from_iso(slice).and_then(|s| CString::new(s).map_err(|e| e.to_string())) {
+        match Render::minutiae_from_iso(slice)
+            .and_then(|s| CString::new(s).map_err(|e| e.to_string()))
+        {
             Ok(cstr) => cstr.into_raw(),
             Err(_) => std::ptr::null_mut(),
         }
@@ -213,6 +234,11 @@ pub unsafe extern "C" fn render_minutiae_svg(
 
 /// Renders matched minutiae pairs between two ISO templates into `out_svg1` and `out_svg2`.
 /// Returns 0 on success, -1 on error. Free both strings with `alcafis_free_string`.
+///
+/// # Safety
+/// `probe_data` and `cand_data` must point to `probe_len` and `cand_len` readable
+/// bytes respectively. `out_svg1` and `out_svg2` must be valid, non-null pointers
+/// for writing `*mut c_char`.
 #[no_mangle]
 pub unsafe extern "C" fn render_pairs_svg(
     probe_data: *const u8,
@@ -252,6 +278,11 @@ pub unsafe extern "C" fn render_pairs_svg(
 
 /// Renders both minutiae and matched pairs between two ISO templates into `out_svg1` and `out_svg2`.
 /// Returns 0 on success, -1 on error. Free both strings with `alcafis_free_string`.
+///
+/// # Safety
+/// `probe_data` and `cand_data` must point to `probe_len` and `cand_len` readable
+/// bytes respectively. `out_svg1` and `out_svg2` must be valid, non-null pointers
+/// for writing `*mut c_char`.
 #[no_mangle]
 pub unsafe extern "C" fn render_all_svg(
     probe_data: *const u8,
@@ -290,6 +321,10 @@ pub unsafe extern "C" fn render_all_svg(
 }
 
 /// Frees a byte buffer returned by `image_to_iso`.
+///
+/// # Safety
+/// `ptr` and `len` must have been returned by `image_to_iso`, and `ptr` must not
+/// have already been freed.
 #[no_mangle]
 pub unsafe extern "C" fn alcafis_free_bytes(ptr: *mut u8, len: c_int) {
     if !ptr.is_null() && len > 0 {
@@ -298,6 +333,10 @@ pub unsafe extern "C" fn alcafis_free_bytes(ptr: *mut u8, len: c_int) {
 }
 
 /// Frees a string returned by `render_*_svg`.
+///
+/// # Safety
+/// `ptr` must be a valid pointer returned by `render_minutiae_svg`,
+/// `render_pairs_svg`, or `render_all_svg`, and must not have already been freed.
 #[no_mangle]
 pub unsafe extern "C" fn alcafis_free_string(ptr: *mut c_char) {
     if !ptr.is_null() {
