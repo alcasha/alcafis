@@ -169,8 +169,8 @@ SELECT * FROM alcafis_render_all(probe_iso, candidate_iso);
 
 ## Branching & CI/CD (`dev` -> `main`)
 
-- **`dev`**: Active integration branch. Every push and PR triggers `.github/workflows/ci.yml` (`rustfmt`, `clippy`, `cargo test`, Linux/Windows/macOS release builds, and `pg_alcafis` PostgreSQL 16 packaging), and pushes can publish pre-releases via `semantic-release`.
-- **`main`**: Stable release branch. Merging `dev` into `main` runs CI and triggers `.github/workflows/release.yml` (`semantic-release`), which analyzes Conventional Commits (`feat:`, `fix:`, `BREAKING CHANGE:`), bumps `Cargo.toml` and `pg_alcafis/Cargo.toml` versions, updates `CHANGELOG.md`, creates the `v*` Git tag/release, and attaches cross-platform Linux, Windows, and macOS archives.
+- **`dev`**: Active integration branch. Every push and PR triggers `.github/workflows/ci.yml` (`rustfmt`, `clippy`, `cargo test`, Linux/Windows/macOS release builds, and `pg_alcafis` PostgreSQL 16 packaging).
+- **`main`**: Stable release branch. Merging `dev` into `main` runs CI and triggers `.github/workflows/release.yml`, which runs `scripts/next-semver.sh` to compute the next SemVer tag from Conventional Commits (`feat:`, `fix:`, `BREAKING CHANGE:`), builds cross-platform Linux, Windows, and macOS archives, generates `SHA256SUMS.txt`, and publishes a GitHub Release.
 
 ## Acknowledgments
 

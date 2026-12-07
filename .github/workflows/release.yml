@@ -1,57 +1,41 @@
-name: Release (semantic-release)
+name: Release
 
 on:
   push:
-    branches: [main, dev]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: write
-  issues: write
-  pull-requests: write
 
 jobs:
-  semantic-release:
-    name: Evaluate & Tag Release
+  semver:
+    name: Compute Next Version
     runs-on: ubuntu-latest
-    if: "!contains(github.event.head_commit.message, '[skip ci]')"
     outputs:
-      new_release_published: ${{ steps.semrel.outputs.new_release_published }}
-      new_release_version: ${{ steps.semrel.outputs.new_release_version }}
+      version: ${{ steps.semver.outputs.version }}
+      should_release: ${{ steps.semver.outputs.should_release }}
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          persist-credentials: true
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - name: Compute next semantic version
+        id: semver
+        run: ./scripts/next-semver.sh
+
+      - name: Upload release notes
+        if: steps.semver.outputs.should_release == 'true'
+        uses: actions/upload-artifact@v4
         with:
-          node-version: "22"
-
-      - name: Install semantic-release & Conventional Commits plugins
-        run: |
-          npm install --no-save \
-            semantic-release@^24.0.0 \
-            @semantic-release/changelog@^6.0.0 \
-            @semantic-release/exec@^6.0.0 \
-            @semantic-release/git@^10.0.0 \
-            @semantic-release/github@^11.0.0
-
-      - name: Run semantic-release
-        id: semrel
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GIT_AUTHOR_NAME: "github-actions[bot]"
-          GIT_AUTHOR_EMAIL: "41898282+github-actions[bot]@users.noreply.github.com"
-          GIT_COMMITTER_NAME: "github-actions[bot]"
-          GIT_COMMITTER_EMAIL: "41898282+github-actions[bot]@users.noreply.github.com"
-        run: npx semantic-release
+          name: release-notes
+          path: dist/RELEASE_NOTES.md
 
   build-release:
     name: Package ${{ matrix.target_name }}
-    needs: semantic-release
-    if: steps.semantic-release.outputs.new_release_published == 'true'
+    needs: semver
+    if: needs.semver.outputs.should_release == 'true'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -70,9 +54,8 @@ jobs:
             lib_file: target/release/libalcafis.dylib
             bin_file: target/release/alcafis-cli
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: v${{ needs.semantic-release.outputs.new_release_version }}
+      - name: Checkout
+        uses: actions/checkout@v4
 
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
@@ -106,20 +89,78 @@ jobs:
             ${{ matrix.target_name }}.tar.gz
             ${{ matrix.target_name }}.zip
 
-  attach-release-assets:
-    name: Attach Platform Archives to Release
-    needs: [semantic-release, build-release]
-    if: always() && needs.semantic-release.outputs.new_release_published == 'true' && needs.build-release.result == 'success'
+  build-pg-extension:
+    name: Package pg_alcafis (PG16)
+    needs: semver
+    if: needs.semver.outputs.should_release == 'true'
     runs-on: ubuntu-latest
     steps:
-      - name: Download all artifacts
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            .
+            pg_alcafis
+
+      - name: Install PostgreSQL 16 from apt.postgresql.org
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends curl ca-certificates
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc --fail https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          . /etc/os-release
+          sudo sh -c "echo 'deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main' > /etc/apt/sources.list.d/pgdg.list"
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends postgresql-16 postgresql-server-dev-16 libclang-dev pkg-config
+
+      - name: Install cargo-pgrx
+        run: cargo install --locked cargo-pgrx --version 0.20.1
+
+      - name: Initialize pgrx for PG16
+        run: cargo pgrx init --pg16 /usr/lib/postgresql/16/bin/pg_config
+
+      - name: Package pg_alcafis extension
+        working-directory: pg_alcafis
+        run: cargo pgrx package --pg-config /usr/lib/postgresql/16/bin/pg_config
+
+      - name: Stage archive
+        run: tar -czf pg_alcafis-pg16-linux-x86_64.tar.gz -C pg_alcafis/target/release pg_alcafis-pg16
+
+      - name: Upload pg_alcafis release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: pg_alcafis-pg16-linux-x86_64
+          path: pg_alcafis-pg16-linux-x86_64.tar.gz
+
+  release:
+    name: Create GitHub Release
+    needs: [semver, build-release, build-pg-extension]
+    if: needs.semver.outputs.should_release == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download build artifacts
         uses: actions/download-artifact@v4
         with:
-          path: release_assets
+          path: dist
           merge-multiple: true
 
-      - name: Upload archives to GitHub Release
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Generate SHA256 checksums
         run: |
-          gh release upload "v${{ needs.semantic-release.outputs.new_release_version }}" release_assets/* --clobber
+          cd dist
+          sha256sum alcafis-* pg_alcafis-* > SHA256SUMS.txt
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.semver.outputs.version }}
+          name: Alcafis ${{ needs.semver.outputs.version }}
+          body_path: dist/RELEASE_NOTES.md
+          files: |
+            dist/alcafis-*
+            dist/pg_alcafis-*
+            dist/SHA256SUMS.txt
