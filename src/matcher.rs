@@ -52,8 +52,7 @@ impl Match {
             let end =
                 candidate_t[start..].partition_point(|c| c.max_distance() <= max_dist) + start;
 
-            for c_idx in start..end {
-                let cand = &candidate_t[c_idx];
+            for (c_idx, cand) in candidate_t.iter().enumerate().take(end).skip(start) {
                 if !cand.skip_pair(p) {
                     cand.emplace_pair(&mut self.triplet_pairs, p, p_idx, c_idx);
                 }
@@ -150,8 +149,8 @@ impl Match {
         if max_matched > param::MINIMUM_MINUTIAE {
             let num = max_matched * max_matched * 100;
             let den = probe.minutiae_count() * candidate.minutiae_count();
-            if den > 0 {
-                return (num / den).min(255) as u8;
+            if let Some(val) = num.checked_div(den) {
+                return val.min(255) as u8;
             }
         }
         0

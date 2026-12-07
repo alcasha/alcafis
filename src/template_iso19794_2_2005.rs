@@ -41,7 +41,7 @@ impl<I, F: FingerprintTrait> TemplateIso19794_2_2005<I, F> {
         if data.len() < MINIMUM_LENGTH || data.len() > MAXIMUM_LENGTH {
             return false;
         }
-        if &data[0..8] != &MAGIC_VERSION {
+        if data[0..8] != MAGIC_VERSION {
             return false;
         }
 

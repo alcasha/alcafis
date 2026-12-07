@@ -132,10 +132,7 @@ impl TripletScalar {
         }
         d >>= 8;
         let b2 = (d & 0xFF) as u8 as i8;
-        if b2 >= limit || b2 <= -limit {
-            return true;
-        }
-        false
+        b2 >= limit || b2 <= -limit
     }
 
     pub fn emplace_pair(
@@ -175,9 +172,9 @@ impl TripletScalar {
             let pd = probe.distances;
             let mut lengths_exceeded = false;
 
-            for i in 0..3 {
+            for &shift_idx in shift.iter().take(3) {
                 let c_byte = (cd & 0xFF) as u8 as MinutiaDistanceType;
-                let p_byte = ((pd >> (shift[i] * 8)) & 0xFF) as u8 as MinutiaDistanceType;
+                let p_byte = ((pd >> (shift_idx * 8)) & 0xFF) as u8 as MinutiaDistanceType;
                 let d = FastMath::diff(c_byte, p_byte);
                 if d >= param::MAXIMUM_LOCAL_DISTANCE {
                     lengths_exceeded = true;
