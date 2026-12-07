@@ -1,0 +1,125 @@
+name: Release (semantic-release)
+
+on:
+  push:
+    branches: [main, dev]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+jobs:
+  semantic-release:
+    name: Evaluate & Tag Release
+    runs-on: ubuntu-latest
+    if: "!contains(github.event.head_commit.message, '[skip ci]')"
+    outputs:
+      new_release_published: ${{ steps.semrel.outputs.new_release_published }}
+      new_release_version: ${{ steps.semrel.outputs.new_release_version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: true
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install semantic-release & Conventional Commits plugins
+        run: |
+          npm install --no-save \
+            semantic-release@^24.0.0 \
+            @semantic-release/changelog@^6.0.0 \
+            @semantic-release/exec@^6.0.0 \
+            @semantic-release/git@^10.0.0 \
+            @semantic-release/github@^11.0.0
+
+      - name: Run semantic-release
+        id: semrel
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GIT_AUTHOR_NAME: "github-actions[bot]"
+          GIT_AUTHOR_EMAIL: "41898282+github-actions[bot]@users.noreply.github.com"
+          GIT_COMMITTER_NAME: "github-actions[bot]"
+          GIT_COMMITTER_EMAIL: "41898282+github-actions[bot]@users.noreply.github.com"
+        run: npx semantic-release
+
+  build-release:
+    name: Package ${{ matrix.target_name }}
+    needs: semantic-release
+    if: steps.semantic-release.outputs.new_release_published == 'true'
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target_name: alcafis-linux-x86_64
+            lib_file: target/release/libalcafis.so
+            bin_file: target/release/alcafis-cli
+          - os: windows-latest
+            target_name: alcafis-windows-x86_64
+            lib_file: target/release/alcafis.dll
+            bin_file: target/release/alcafis-cli.exe
+          - os: macos-latest
+            target_name: alcafis-macos-arm64
+            lib_file: target/release/libalcafis.dylib
+            bin_file: target/release/alcafis-cli
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: v${{ needs.semantic-release.outputs.new_release_version }}
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build release
+        run: cargo build --release
+
+      - name: Stage archive (Unix)
+        if: runner.os != 'Windows'
+        run: |
+          mkdir -p dist/${{ matrix.target_name }}
+          cp ${{ matrix.lib_file }} ${{ matrix.bin_file }} include/alcafis.h dist/${{ matrix.target_name }}/
+          cp java/io/github/alcasha/alcafis/Alcafis.java dist/${{ matrix.target_name }}/
+          tar -czf ${{ matrix.target_name }}.tar.gz -C dist ${{ matrix.target_name }}
+
+      - name: Stage archive (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist/${{ matrix.target_name }}
+          Copy-Item ${{ matrix.lib_file }}, ${{ matrix.bin_file }}, include/alcafis.h, java/io/github/alcasha/alcafis/Alcafis.java dist/${{ matrix.target_name }}/
+          Compress-Archive -Path dist/${{ matrix.target_name }} -DestinationPath ${{ matrix.target_name }}.zip
+
+      - name: Upload release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.target_name }}
+          path: |
+            ${{ matrix.target_name }}.tar.gz
+            ${{ matrix.target_name }}.zip
+
+  attach-release-assets:
+    name: Attach Platform Archives to Release
+    needs: [semantic-release, build-release]
+    if: always() && needs.semantic-release.outputs.new_release_published == 'true' && needs.build-release.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release_assets
+          merge-multiple: true
+
+      - name: Upload archives to GitHub Release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "v${{ needs.semantic-release.outputs.new_release_version }}" release_assets/* --clobber

@@ -1,0 +1,8 @@
+/target
+/pg_alcafis/target
+Cargo.lock
+*.iso
+*.svg
+*.class
+*.jar
+.DS_Store

@@ -1,0 +1,6 @@
+comment = 'Alcafis: Fingerprint matching, image-to-ISO extraction, and minutiae rendering'
+default_version = '@CARGO_VERSION@'
+module_pathname = '$libdir/pg_alcafis'
+relocatable = false
+superuser = true
+trusted = false

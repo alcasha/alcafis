@@ -1,0 +1,103 @@
+name: CI
+
+on:
+  push:
+    branches: [dev, main]
+  pull_request:
+    branches: [dev, main]
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  lint-and-test:
+    name: Format, Clippy & Unit Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      - name: Run Clippy
+        run: cargo clippy --all-targets -- -D warnings
+
+      - name: Run unit tests
+        run: cargo test
+
+  build-native:
+    name: Build Native (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            lib_file: target/release/libalcafis.so
+            bin_file: target/release/alcafis-cli
+            artifact: alcafis-linux-x86_64
+          - os: windows-latest
+            lib_file: target/release/alcafis.dll
+            bin_file: target/release/alcafis-cli.exe
+            artifact: alcafis-windows-x86_64
+          - os: macos-latest
+            lib_file: target/release/libalcafis.dylib
+            bin_file: target/release/alcafis-cli
+            artifact: alcafis-macos-arm64
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build library and CLI
+        run: cargo build --release
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: |
+            ${{ matrix.lib_file }}
+            ${{ matrix.bin_file }}
+            include/alcafis.h
+            java/io/github/alcasha/alcafis/Alcafis.java
+
+  build-pg-extension:
+    name: Build PostgreSQL Extension (PG16)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install PostgreSQL 16 dev headers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-16 postgresql-server-dev-16 libclang-dev pkg-config
+
+      - name: Install cargo-pgrx
+        run: cargo install --locked cargo-pgrx --version 0.20.1
+
+      - name: Initialize pgrx for PG16
+        run: cargo pgrx init --pg16 /usr/lib/postgresql/16/bin/pg_config
+
+      - name: Package pg_alcafis extension
+        working-directory: pg_alcafis
+        run: cargo pgrx package --pg-config /usr/lib/postgresql/16/bin/pg_config
+
+      - name: Upload pg_alcafis package
+        uses: actions/upload-artifact@v4
+        with:
+          name: pg_alcafis-pg16-linux-x86_64
+          path: pg_alcafis/target/release/pg_alcafis-pg16/
